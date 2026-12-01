@@ -65,7 +65,7 @@ def solve_part_2(data: List[Int], bottom_n: Int = 3) raises -> Int:
 
 def main() raises:
     """Entry point for Day 00 solution."""
-    var data_path = Path("days/day_01/input.txt")
+    var data_path = Path("src/day_01/input.txt")
     var data = load_data(data_path)
 
     var part_1 = solve_part_1(data)
