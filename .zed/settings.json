@@ -1,0 +1,21 @@
+{
+  "lsp": {
+    "mojo-lsp-server": {
+      "binary": {
+        "path": ".venv/bin/mojo-lsp-server",
+        "arguments": ["-I", "."]
+      }
+    },
+  },
+  "languages": {
+    "Mojo": {
+      "format_on_save": "on",
+      "formatter": {
+        "external": {
+          "command": ".venv/bin/mojo",
+          "arguments": ["format", "-q", "{buffer_path}"]
+        }
+      }
+    }
+  }
+}
