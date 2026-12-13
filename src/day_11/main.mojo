@@ -82,6 +82,64 @@ def run_program(instructions: List[Instruction], item_number: Int) -> Int:
     return acc
 
 
+@fieldwise_init
+struct Interval(Copyable, Movable):
+    var lo: Int
+    var hi: Int
+
+
+def _append_merged(mut out: List[Interval], lo: Int, hi: Int):
+    if lo > hi:
+        return
+    if len(out) > 0 and lo <= out[len(out) - 1].hi + 1:
+        var last = len(out) - 1
+        if hi > out[last].hi:
+            out[last].hi = hi
+    else:
+        out.append(Interval(lo, hi))
+
+
+def _append_true_branch(
+    mut out: List[Interval],
+    intervals: List[Interval],
+    instr: Instruction,
+    clamp_lo: Int,
+    clamp_hi: Int,
+):
+    var n = len(intervals)
+    if instr.op == OP_ADD:
+        for i in range(n):
+            var lo = max(intervals[i].lo - instr.operand, clamp_lo)
+            var hi = min(intervals[i].hi - instr.operand, clamp_hi)
+            _append_merged(out, lo, hi)
+    else:
+        for i in range(n - 1, -1, -1):
+            var lo = max(instr.operand - intervals[i].hi, clamp_lo)
+            var hi = min(instr.operand - intervals[i].lo, clamp_hi)
+            _append_merged(out, lo, hi)
+
+
+def _invert_step(
+    intervals: List[Interval], instr: Instruction
+) -> List[Interval]:
+    var out = List[Interval](capacity=len(intervals) * 2)
+    if instr.cond == COND_NONE:
+        _append_true_branch(out, intervals, instr, Int.MIN, Int.MAX)
+    elif instr.cond == COND_LT:
+        _append_true_branch(out, intervals, instr, Int.MIN, instr.threshold - 1)
+        for i in range(len(intervals)):
+            var lo = max(intervals[i].lo, instr.threshold)
+            var hi = intervals[i].hi
+            _append_merged(out, lo, hi)
+    else:
+        for i in range(len(intervals)):
+            var lo = intervals[i].lo
+            var hi = min(intervals[i].hi, instr.threshold)
+            _append_merged(out, lo, hi)
+        _append_true_branch(out, intervals, instr, instr.threshold + 1, Int.MAX)
+    return out^
+
+
 def solve_part_1(data: List[Instruction], logger: Logger) -> Int:
     """Return the location ID reported for item number 2026."""
     var location = run_program(data, PI_ITEM_NUMBER)
@@ -89,7 +147,23 @@ def solve_part_1(data: List[Instruction], logger: Logger) -> Int:
     return location
 
 
+def solve_part_2(data: List[Instruction], logger: Logger) -> Int:
+    """Count all integer location IDs that produce item number 2026."""
+    var intervals = List[Interval]()
+    intervals.append(Interval(PI_ITEM_NUMBER, PI_ITEM_NUMBER))
+
+    for i in range(len(data) - 1, -1, -1):
+        intervals = _invert_step(intervals, data[i])
+
+    var total = 0
+    for i in range(len(intervals)):
+        total += intervals[i].hi - intervals[i].lo + 1
+    logger.debug("Intervals:", len(intervals), "total location IDs:", total)
+    return total
+
+
 def main() raises:
     var logger = Logger()
     var data = load_data(Path("src/day_11/input.txt"))
     print("Part 1 Result:", solve_part_1(data, logger))
+    print("Part 2 Result:", solve_part_2(data, logger))
