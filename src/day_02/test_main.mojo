@@ -1,3 +1,4 @@
+from std.logger import Logger
 from std.pathlib import Path
 from std.testing import TestSuite, assert_equal
 
@@ -5,21 +6,13 @@ from day_02.main import load_data, solve_part_1, solve_part_2
 
 
 def test_part_01() raises:
-    """Verify Part 1 against sample input."""
-    var path = Path("src/day_02/test_input.txt")
-    var expected_result = 16
-    var data = load_data(path)
-    var result = solve_part_1(data)
-    assert_equal(result, expected_result)
+    var data = load_data(Path("src/day_02/test_input.txt"))
+    assert_equal(solve_part_1(data, Logger()), 16)
 
 
 def test_part_02() raises:
-    """Verify Part 2 against the rearrangement example."""
-    var path = Path("src/day_02/test_input_2.txt")
-    var expected_result = 103
-    var data = load_data(path)
-    var result = solve_part_2(data)
-    assert_equal(result, expected_result)
+    var data = load_data(Path("src/day_02/test_input_2.txt"))
+    assert_equal(solve_part_2(data, Logger()), 103)
 
 
 def main() raises:

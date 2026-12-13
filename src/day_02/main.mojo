@@ -1,25 +1,18 @@
-from std.pathlib import Path
 from std.collections.string import Codepoint
+from std.logger import Logger
+from std.pathlib import Path
 
 
 def load_data(path: Path) raises -> List[Codepoint]:
-    """Load file contents into a list of Unicode codepoints.
-
-    Args:
-        path: Path to the input text file.
-
-    Returns:
-        The file's codepoints.
-    """
-    var content = path.read_text()
+    """Load waypoint colour instructions from `path`."""
     var result = List[Codepoint]()
-    for line in content.splitlines():
+    for line in path.read_text().splitlines():
         for codepoint in line.codepoints():
             result.append(codepoint)
     return result^
 
 
-def colour_index(codepoint: Codepoint) raises -> Int:
+def _colour_index(codepoint: Codepoint) raises -> Int:
     """Return a waypoint colour's index in the repeating colour sequence."""
     match codepoint:
         case == Codepoint.ord("r"):
@@ -38,42 +31,29 @@ def colour_index(codepoint: Codepoint) raises -> Int:
             raise Error("Invalid waypoint colour in program")
 
 
-def solve_part_1(data: List[Codepoint]) raises -> Int:
-    """Calculate the total distance traveled for Part 1.
-
-    Args:
-        data: The robot's waypoint instructions.
-
-    Returns:
-        The total distance traveled.
-    """
-    var current: Int = 0  # Start at red.
-    var total: Int = 0
+def solve_part_1(data: List[Codepoint], logger: Logger) raises -> Int:
+    """Return the total distance traveled following the instructions in order."""
+    var current = 0  # Start at red.
+    var total = 0
 
     for codepoint in data:
-        var target = colour_index(codepoint)
+        var target = _colour_index(codepoint)
         var distance = (target - current + 5) % 6 + 1
         total += distance
         current = target
 
+    logger.debug("Part 1 distance:", total)
     return total
 
 
-def solve_part_2(data: List[Codepoint]) raises -> Int:
-    """Rearrange instructions greedily to maximize each move.
-
-    Args:
-        data: The robot's waypoint instructions.
-
-    Returns:
-        The total distance traveled after rearranging the instructions.
-    """
+def solve_part_2(data: List[Codepoint], logger: Logger) raises -> Int:
+    """Rearrange instructions greedily to maximize total distance traveled."""
     var remaining = [0, 0, 0, 0, 0, 0]
     for codepoint in data:
-        remaining[colour_index(codepoint)] += 1
+        remaining[_colour_index(codepoint)] += 1
 
-    var current: Int = 0  # Start at red.
-    var total: Int = 0
+    var current = 0  # Start at red.
+    var total = 0
 
     for _ in range(len(data)):
         var target = current
@@ -88,15 +68,12 @@ def solve_part_2(data: List[Codepoint]) raises -> Int:
         remaining[target] -= 1
         current = target
 
+    logger.debug("Part 2 distance:", total)
     return total
 
 
 def main() raises:
-    var data_path = Path("src/day_02/input.txt")
-    var data = load_data(data_path)
-
-    var part_1 = solve_part_1(data)
-    print("Part 1 Result:", part_1)
-
-    var part_2 = solve_part_2(data)
-    print("Part 2 Result:", part_2)
+    var logger = Logger()
+    var data = load_data(Path("src/day_02/input.txt"))
+    print("Part 1 Result:", solve_part_1(data, logger))
+    print("Part 2 Result:", solve_part_2(data, logger))

@@ -1,14 +1,17 @@
-from std.pathlib import Path
 from std.logger import Logger
+from std.pathlib import Path
 
 
 def load_data(path: Path) raises -> List[String]:
-    var content = path.read_text()
-    var data: List[String] = [String(line) for line in content.splitlines()]
+    """Load barcode lines from `path`."""
+    var data: List[String] = [
+        String(line) for line in path.read_text().splitlines()
+    ]
     return data^
 
 
-def min_instructions(barcode: String) -> Int:
+def _min_instructions(barcode: String) -> Int:
+    """Return the shortest repeating period consistent with `barcode`."""
     var bytes = barcode.as_bytes()
     var n = len(bytes)
     var unknown = UInt8(ord("?"))
@@ -38,32 +41,30 @@ def min_instructions(barcode: String) -> Int:
     return n
 
 
-def solve_part_1(data: List[String], logger: Logger) raises -> Int:
+def solve_part_1(data: List[String], logger: Logger) -> Int:
+    """Sum the minimum repeating instructions across all barcodes."""
     var total = 0
     for barcode in data:
-        if len(barcode.graphemes()) == 0:
+        if barcode.byte_length() == 0:
             continue
-        var cost = min_instructions(barcode)
+        var cost = _min_instructions(barcode)
         logger.debug("Barcode:", barcode, "Cost:", cost)
         total += cost
     return total
 
 
-def solve_part_2(data: List[String], logger: Logger) raises -> Int:
+def solve_part_2(data: List[String], logger: Logger) -> Int:
+    """Return the minimum repeating instructions for all barcodes concatenated."""
     var combined = String()
     for line in data:
         combined += line.strip()
-    return min_instructions(combined)
+    var cost = _min_instructions(combined)
+    logger.debug("Combined barcode cost:", cost)
+    return cost
 
 
 def main() raises:
     var logger = Logger()
-
-    var data_path = Path("src/day_04/input.txt")
-    var data = load_data(data_path)
-
-    var part_1 = solve_part_1(data, logger)
-    print("Part 1 Result:", part_1)
-
-    var part_2 = solve_part_2(data, logger)
-    print("Part 2 Result:", part_2)
+    var data = load_data(Path("src/day_04/input.txt"))
+    print("Part 1 Result:", solve_part_1(data, logger))
+    print("Part 2 Result:", solve_part_2(data, logger))

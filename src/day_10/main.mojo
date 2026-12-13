@@ -60,7 +60,7 @@ def load_data(path: Path) raises -> List[Region]:
     return regions^
 
 
-def bfs_distances(region: Region, start: Int) -> List[Int]:
+def _bfs_distances(region: Region, start: Int) -> List[Int]:
     """Shortest-path distances from `start` to every cell in `region`."""
     var total = region.rows * region.cols
     var dist = List[Int](length=total, fill=INF)
@@ -95,7 +95,7 @@ def bfs_distances(region: Region, start: Int) -> List[Int]:
     return dist^
 
 
-def min_assignment(cost: List[Int], n: Int, m: Int) raises -> Int:
+def _min_assignment(cost: List[Int], n: Int, m: Int) raises -> Int:
     """Minimum-weight matching of `n` rows to `m` columns (`n <= m`)."""
     var u = List[Int](length=n + 1, fill=0)
     var v = List[Int](length=m + 1, fill=0)
@@ -149,7 +149,7 @@ def min_assignment(cost: List[Int], n: Int, m: Int) raises -> Int:
     return total
 
 
-def min_region_instructions(region: Region) raises -> Int:
+def _min_region_instructions(region: Region) raises -> Int:
     """Fewest instructions to move every robot into its own shelter."""
     # Unlabeled robots moving one step at a time never need to detour:
     # the optimal min-cost flow is a DAG, so moving the latest occupied
@@ -163,18 +163,18 @@ def min_region_instructions(region: Region) raises -> Int:
 
     var cost = List[Int](capacity=n * m)
     for i in range(n):
-        var dist = bfs_distances(region, region.robots[i])
+        var dist = _bfs_distances(region, region.robots[i])
         for j in range(m):
             cost.append(dist[region.shelters[j]])
 
-    return min_assignment(cost, n, m)
+    return _min_assignment(cost, n, m)
 
 
 def solve_part_1(data: List[Region], logger: Logger) raises -> Int:
     """Return the product of minimum instructions across all regions."""
     var product = 1
     for i in range(len(data)):
-        var steps = min_region_instructions(data[i])
+        var steps = _min_region_instructions(data[i])
         logger.debug("Region", i, "min instructions:", steps)
         product *= steps
     return product
@@ -336,11 +336,10 @@ def _broadcast_heuristic(
     return h
 
 
-def min_broadcast_instructions(region: Region) raises -> Int:
+def _min_broadcast_instructions(region: Region) raises -> Int:
     """Fewest broadcast instructions to put every robot in a shelter at once."""
-    # shortcut: assumes each robot is in its own isolated component with one
-    # shelter and all robot positions pack into a UInt64 (k * bits <= 64);
-    # upgrade to shared-component collision handling / wider key if violated.
+    # Each robot occupies an isolated component with a single shelter, and all
+    # robot positions pack into a 64-bit state key (k * bits <= 64).
     var k = len(region.robots)
     if k == 0:
         return 0
@@ -430,7 +429,7 @@ def solve_part_2(data: List[Region], logger: Logger) raises -> Int:
     """Return the product of minimum broadcast instructions across regions."""
     var product = 1
     for i in range(len(data)):
-        var steps = min_broadcast_instructions(data[i])
+        var steps = _min_broadcast_instructions(data[i])
         logger.debug("Region", i, "min broadcast instructions:", steps)
         product *= steps
     return product

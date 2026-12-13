@@ -1,6 +1,8 @@
 from std.logger import Logger
 from std.pathlib import Path
 
+comptime PART_2_OFFSET = 100_000_000_000_000
+
 
 @fieldwise_init
 struct PuzzleInput(Copyable, Movable):
@@ -10,20 +12,12 @@ struct PuzzleInput(Copyable, Movable):
 
 
 def load_data(path: Path) raises -> PuzzleInput:
-    """Load the Day 08 seed and password parameters from the input file.
-
-    Args:
-        path: Path to the input text file.
-
-    Returns:
-        Parsed `PuzzleInput` with seed, 1-indexed password start, and length.
-    """
-    var content = path.read_text()
+    """Load the seed and password parameters from `path`."""
     var seed = String("")
     var password_start = -1
     var password_length = -1
 
-    for line in content.splitlines():
+    for line in path.read_text().splitlines():
         var trimmed = line.strip()
         if not trimmed:
             continue
@@ -46,27 +40,27 @@ def load_data(path: Path) raises -> PuzzleInput:
     return PuzzleInput(seed^, password_start, password_length)
 
 
-def triangular(n: Int) -> Int:
+def _triangular(n: Int) -> Int:
     """Return the n-th triangular number n * (n + 1) // 2 without overflow."""
     if n % 2 == 0:
         return (n // 2) * (n + 1)
     return n * ((n + 1) // 2)
 
 
-def find_step(offset: Int) -> Int:
-    """Find the smallest N >= 1 such that triangular(N) >= offset."""
+def _find_step(offset: Int) -> Int:
+    """Find the smallest N >= 1 such that `_triangular(N) >= offset`."""
     var lo = 1
     var hi = 4294967295
     while lo < hi:
         var mid = lo + (hi - lo) // 2
-        if triangular(mid) >= offset:
+        if _triangular(mid) >= offset:
             hi = mid
         else:
             lo = mid + 1
     return lo
 
 
-def char_at_position(seed: String, position: Int) raises -> String:
+def _char_at_position(seed: String, position: Int) raises -> String:
     """Return the 1-indexed character at `position` in the extended string.
 
     On step N >= 1, the N letters at 1-indexed positions [N, 2N - 1] are
@@ -84,27 +78,24 @@ def char_at_position(seed: String, position: Int) raises -> String:
     var pos = position
     while pos > seed_len:
         var offset = pos - seed_len
-        var step = find_step(offset)
-        var j = offset - triangular(step - 1)
+        var step = _find_step(offset)
+        var j = offset - _triangular(step - 1)
         pos = 2 * step - j
 
     return String(seed[byte=pos - 1])
 
 
-comptime PART_2_OFFSET = 100_000_000_000_000
-
-
-def extract_password(seed: String, start: Int, length: Int) raises -> String:
+def _extract_password(seed: String, start: Int, length: Int) raises -> String:
     """Extract `length` characters starting at 1-indexed `start`."""
     var password = String("")
     for i in range(length):
-        password += char_at_position(seed, start + i)
+        password += _char_at_position(seed, start + i)
     return password^
 
 
 def solve_part_1(data: PuzzleInput, logger: Logger) raises -> String:
     """Extract the password from the extended string for Part 1."""
-    var password = extract_password(
+    var password = _extract_password(
         data.seed,
         data.password_start,
         data.password_length,
@@ -115,7 +106,7 @@ def solve_part_1(data: PuzzleInput, logger: Logger) raises -> String:
 
 def solve_part_2(data: PuzzleInput, logger: Logger) raises -> String:
     """Extract the password with Part 2's +10^14 offset applied to start."""
-    var password = extract_password(
+    var password = _extract_password(
         data.seed,
         data.password_start + PART_2_OFFSET,
         data.password_length,
@@ -126,12 +117,6 @@ def solve_part_2(data: PuzzleInput, logger: Logger) raises -> String:
 
 def main() raises:
     var logger = Logger()
-
-    var data_path = Path("src/day_08/input.txt")
-    var data = load_data(data_path)
-
-    var part_1 = solve_part_1(data, logger)
-    print("Part 1 Result:", part_1)
-
-    var part_2 = solve_part_2(data, logger)
-    print("Part 2 Result:", part_2)
+    var data = load_data(Path("src/day_08/input.txt"))
+    print("Part 1 Result:", solve_part_1(data, logger))
+    print("Part 2 Result:", solve_part_2(data, logger))

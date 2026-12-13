@@ -364,7 +364,7 @@ def _expand_once(
     return next_dists^
 
 
-def solve_with_expansions(
+def _solve_with_expansions(
     workshop: Workshop, expansions: Int, logger: Logger
 ) raises -> Int:
     """Return the fewest steps from the leftmost to rightmost column after `expansions`."""
@@ -403,7 +403,7 @@ def solve_with_expansions(
 
 def solve_part_1(data: Workshop, logger: Logger) raises -> Int:
     """Find fewest steps across the workshop after 8 recursive expansions."""
-    return solve_with_expansions(data, PART_1_EXPANSIONS, logger)
+    return _solve_with_expansions(data, PART_1_EXPANSIONS, logger)
 
 
 def main() raises:
