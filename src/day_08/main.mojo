@@ -91,12 +91,36 @@ def char_at_position(seed: String, position: Int) raises -> String:
     return String(seed[byte=pos - 1])
 
 
+comptime PART_2_OFFSET = 100_000_000_000_000
+
+
+def extract_password(seed: String, start: Int, length: Int) raises -> String:
+    """Extract `length` characters starting at 1-indexed `start`."""
+    var password = String("")
+    for i in range(length):
+        password += char_at_position(seed, start + i)
+    return password^
+
+
 def solve_part_1(data: PuzzleInput, logger: Logger) raises -> String:
     """Extract the password from the extended string for Part 1."""
-    var password = String("")
-    for i in range(data.password_length):
-        password += char_at_position(data.seed, data.password_start + i)
+    var password = extract_password(
+        data.seed,
+        data.password_start,
+        data.password_length,
+    )
     logger.debug("Solved Part 1 password:", password)
+    return password^
+
+
+def solve_part_2(data: PuzzleInput, logger: Logger) raises -> String:
+    """Extract the password with Part 2's +10^14 offset applied to start."""
+    var password = extract_password(
+        data.seed,
+        data.password_start + PART_2_OFFSET,
+        data.password_length,
+    )
+    logger.debug("Solved Part 2 password:", password)
     return password^
 
 
@@ -108,3 +132,6 @@ def main() raises:
 
     var part_1 = solve_part_1(data, logger)
     print("Part 1 Result:", part_1)
+
+    var part_2 = solve_part_2(data, logger)
+    print("Part 2 Result:", part_2)
