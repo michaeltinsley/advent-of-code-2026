@@ -272,11 +272,278 @@ def compute_print_time(board: Mainboard) -> Int:
     return total
 
 
+@fieldwise_init
+struct ChainMerge(Copyable, ImplicitlyCopyable, Movable):
+    var is_loop: Bool
+    var eu: Int
+    var old_other_eu: Int
+    var old_len_eu: Int
+    var ev: Int
+    var old_other_ev: Int
+    var old_len_ev: Int
+
+
+struct LoopSolver:
+    var rows: Int
+    var cols: Int
+    var trace_cells: Int
+    var tiles: List[UInt8]
+    var edges: List[Int8]
+    var other_end: List[Int]
+    var chain_len: List[Int]
+    var edge_trail: List[Int]
+    var chain_trail: List[ChainMerge]
+    var closed_loops: Int
+
+    def __init__(out self, board: Mainboard):
+        var total_cells = board.rows * board.cols
+        var trace_cells = 0
+        for i in range(total_cells):
+            if board.tiles[i] != TILE_OBSTRUCTION:
+                trace_cells += 1
+
+        self.rows = board.rows
+        self.cols = board.cols
+        self.trace_cells = trace_cells
+        self.tiles = board.tiles.copy()
+        self.edges = List[Int8](length=total_cells * 4, fill=EDGE_UNKNOWN)
+        self.other_end = List[Int](capacity=total_cells)
+        for i in range(total_cells):
+            self.other_end.append(i)
+        self.chain_len = List[Int](length=total_cells, fill=1)
+        self.edge_trail = List[Int]()
+        self.chain_trail = List[ChainMerge]()
+        self.closed_loops = 0
+
+    def set_edge(
+        mut self, u: Int, d: Int, val: Int8, mut queue: List[Int]
+    ) -> Bool:
+        var e_idx = u * 4 + d
+        var cur = self.edges[e_idx]
+        if cur != EDGE_UNKNOWN:
+            return cur == val
+
+        self.edges[e_idx] = val
+        self.edge_trail.append(e_idx)
+        if self.tiles[u] != TILE_OBSTRUCTION:
+            queue.append(u)
+
+        var r = u // self.cols
+        var c = u % self.cols
+        var nr: Int
+        var nc: Int
+        (nr, nc) = neighbor_pos(r, c, d)
+        if 0 <= nr < self.rows and 0 <= nc < self.cols:
+            var v = nr * self.cols + nc
+            var opp = (d + 2) & 3
+            var ve_idx = v * 4 + opp
+            if self.edges[ve_idx] != EDGE_UNKNOWN:
+                if self.edges[ve_idx] != val:
+                    return False
+            else:
+                self.edges[ve_idx] = val
+                self.edge_trail.append(ve_idx)
+                if self.tiles[v] != TILE_OBSTRUCTION:
+                    queue.append(v)
+
+            if val == EDGE_YES:
+                var eu = self.other_end[u]
+                var ev = self.other_end[v]
+                if eu == v:
+                    if self.chain_len[u] < self.trace_cells:
+                        return False
+                    self.closed_loops += 1
+                    self.chain_trail.append(ChainMerge(True, 0, 0, 0, 0, 0, 0))
+                else:
+                    var new_len = self.chain_len[u] + self.chain_len[v]
+                    self.chain_trail.append(
+                        ChainMerge(
+                            False,
+                            eu,
+                            self.other_end[eu],
+                            self.chain_len[eu],
+                            ev,
+                            self.other_end[ev],
+                            self.chain_len[ev],
+                        )
+                    )
+                    self.other_end[eu] = ev
+                    self.other_end[ev] = eu
+                    self.chain_len[eu] = new_len
+                    self.chain_len[ev] = new_len
+
+                    # Prevent closing a premature sub-loop if endpoints touch.
+                    if 2 < new_len < self.trace_cells:
+                        var er1 = eu // self.cols
+                        var ec1 = eu % self.cols
+                        var er2 = ev // self.cols
+                        var ec2 = ev % self.cols
+                        var dr = er2 - er1
+                        var dc = ec2 - ec1
+                        if dr == -1 and dc == 0:
+                            if not self.set_edge(eu, DIR_N, EDGE_NO, queue):
+                                return False
+                        elif dr == 0 and dc == 1:
+                            if not self.set_edge(eu, DIR_E, EDGE_NO, queue):
+                                return False
+                        elif dr == 1 and dc == 0:
+                            if not self.set_edge(eu, DIR_S, EDGE_NO, queue):
+                                return False
+                        elif dr == 0 and dc == -1:
+                            if not self.set_edge(eu, DIR_W, EDGE_NO, queue):
+                                return False
+
+        return True
+
+    def undo(mut self, edge_mark: Int, chain_mark: Int):
+        while len(self.edge_trail) > edge_mark:
+            var idx = self.edge_trail.pop()
+            self.edges[idx] = EDGE_UNKNOWN
+        while len(self.chain_trail) > chain_mark:
+            var rec = self.chain_trail.pop()
+            if rec.is_loop:
+                self.closed_loops -= 1
+            else:
+                self.other_end[rec.eu] = rec.old_other_eu
+                self.chain_len[rec.eu] = rec.old_len_eu
+                self.other_end[rec.ev] = rec.old_other_ev
+                self.chain_len[rec.ev] = rec.old_len_ev
+
+    def propagate(mut self, mut queue: List[Int]) -> Bool:
+        var head = 0
+        while head < len(queue):
+            var u = queue[head]
+            head += 1
+            var base = u * 4
+            var ones = 0
+            var zeros = 0
+            for d in range(4):
+                var e = self.edges[base + d]
+                if e == EDGE_YES:
+                    ones += 1
+                elif e == EDGE_NO:
+                    zeros += 1
+            if ones > 2 or zeros > 2:
+                return False
+            if ones == 2 and zeros < 2:
+                for d in range(4):
+                    if self.edges[base + d] == EDGE_UNKNOWN:
+                        if not self.set_edge(u, d, EDGE_NO, queue):
+                            return False
+            elif zeros == 2 and ones < 2:
+                for d in range(4):
+                    if self.edges[base + d] == EDGE_UNKNOWN:
+                        if not self.set_edge(u, d, EDGE_YES, queue):
+                            return False
+        return True
+
+    def dfs(mut self) -> Bool:
+        var total_cells = self.rows * self.cols
+        var pick_u = -1
+        var pick_d = -1
+        for u in range(total_cells):
+            var base = u * 4
+            if self.edges[base + DIR_E] == EDGE_UNKNOWN:
+                pick_u = u
+                pick_d = DIR_E
+                break
+            if self.edges[base + DIR_S] == EDGE_UNKNOWN:
+                pick_u = u
+                pick_d = DIR_S
+                break
+
+        if pick_u == -1:
+            return self.closed_loops == 1
+
+        var edge_mark = len(self.edge_trail)
+        var chain_mark = len(self.chain_trail)
+        var q1 = List[Int]()
+        if self.set_edge(pick_u, pick_d, EDGE_YES, q1) and self.propagate(q1):
+            if self.dfs():
+                return True
+        self.undo(edge_mark, chain_mark)
+
+        var q0 = List[Int]()
+        if self.set_edge(pick_u, pick_d, EDGE_NO, q0) and self.propagate(q0):
+            if self.dfs():
+                return True
+        self.undo(edge_mark, chain_mark)
+
+        return False
+
+    def solve(mut self) raises -> Mainboard:
+        var queue = List[Int]()
+        for r in range(self.rows):
+            for c in range(self.cols):
+                var u = r * self.cols + c
+                var tile = self.tiles[u]
+                if tile == TILE_OBSTRUCTION:
+                    for d in range(4):
+                        if not self.set_edge(u, d, EDGE_NO, queue):
+                            raise Error("Contradiction on obstruction")
+                    continue
+
+                for d in range(4):
+                    var nr: Int
+                    var nc: Int
+                    (nr, nc) = neighbor_pos(r, c, d)
+                    if (
+                        nr < 0
+                        or nr >= self.rows
+                        or nc < 0
+                        or nc >= self.cols
+                        or self.tiles[nr * self.cols + nc] == TILE_OBSTRUCTION
+                    ):
+                        if not self.set_edge(u, d, EDGE_NO, queue):
+                            raise Error("Contradiction on boundary")
+
+                var mask = tile_to_mask(tile)
+                if mask != -1:
+                    for d in range(4):
+                        var val = (
+                            EDGE_YES if ((mask >> d) & 1) == 1 else EDGE_NO
+                        )
+                        if not self.set_edge(u, d, val, queue):
+                            raise Error("Contradiction on initial trace")
+
+        if not self.propagate(queue) or not self.dfs():
+            raise Error("No single-loop mainboard repair exists")
+
+        var total_cells = self.rows * self.cols
+        var result_tiles = List[UInt8](capacity=total_cells)
+        for u in range(total_cells):
+            if self.tiles[u] == TILE_OBSTRUCTION:
+                result_tiles.append(TILE_OBSTRUCTION)
+                continue
+            var base = u * 4
+            var mask = 0
+            for d in range(4):
+                if self.edges[base + d] == EDGE_YES:
+                    mask |= 1 << d
+            result_tiles.append(mask_to_tile(mask))
+
+        return Mainboard(self.rows, self.cols, result_tiles^)
+
+
+def deduce_single_loop(board: Mainboard) raises -> Mainboard:
+    """Repair every damaged trace so all traces form a single closed loop."""
+    var solver = LoopSolver(board)
+    return solver.solve()
+
+
 def solve_part_1(data: Mainboard, logger: Logger) raises -> Int:
     """Deduce traces and return the total print time in microseconds."""
     var deduced = deduce_mainboard(data)
     var total = compute_print_time(deduced)
     logger.debug("Solved Part 1 print time:", total)
+    return total
+
+
+def solve_part_2(data: Mainboard, logger: Logger) raises -> Int:
+    """Fully repair the mainboard into a single loop and return print time."""
+    var repaired = deduce_single_loop(data)
+    var total = compute_print_time(repaired)
+    logger.debug("Solved Part 2 print time:", total)
     return total
 
 
@@ -288,3 +555,6 @@ def main() raises:
 
     var part_1 = solve_part_1(data, logger)
     print("Part 1 Result:", part_1)
+
+    var part_2 = solve_part_2(data, logger)
+    print("Part 2 Result:", part_2)
