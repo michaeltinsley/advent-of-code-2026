@@ -29,7 +29,7 @@ struct Mainboard(Copyable, Movable):
 
 
 def load_data(path: Path) raises -> Mainboard:
-    """Load the Day 09 mainboard grid from `path`."""
+    """Load the mainboard grid from `path`."""
     var rows = 0
     var cols = -1
     var tiles = List[UInt8]()
@@ -54,7 +54,7 @@ def load_data(path: Path) raises -> Mainboard:
     return Mainboard(rows, cols, tiles^)
 
 
-def tile_to_mask(tile: UInt8) -> Int:
+def _tile_to_mask(tile: UInt8) -> Int:
     """Return the 4-bit N/E/S/W connection mask for a known trace, or -1."""
     if tile == TILE_VERTICAL:
         return (1 << DIR_N) | (1 << DIR_S)
@@ -71,7 +71,7 @@ def tile_to_mask(tile: UInt8) -> Int:
     return -1
 
 
-def mask_to_tile(mask: Int) raises -> UInt8:
+def _mask_to_tile(mask: Int) raises -> UInt8:
     """Convert a 2-bit-set N/E/S/W connection mask back to its tile byte."""
     if mask == ((1 << DIR_N) | (1 << DIR_S)):
         return TILE_VERTICAL
@@ -88,7 +88,7 @@ def mask_to_tile(mask: Int) raises -> UInt8:
     raise Error("Invalid trace connection mask: ", mask)
 
 
-def base_print_time(tile: UInt8) -> Int:
+def _base_print_time(tile: UInt8) -> Int:
     """Return the base print time in microseconds for a known trace tile."""
     if tile == TILE_VERTICAL:
         return 2
@@ -105,7 +105,7 @@ def base_print_time(tile: UInt8) -> Int:
     return 0
 
 
-def neighbor_pos(r: Int, c: Int, d: Int) -> Tuple[Int, Int]:
+def _neighbor_pos(r: Int, c: Int, d: Int) -> Tuple[Int, Int]:
     if d == DIR_N:
         return (r - 1, c)
     if d == DIR_E:
@@ -115,7 +115,7 @@ def neighbor_pos(r: Int, c: Int, d: Int) -> Tuple[Int, Int]:
     return (r, c - 1)
 
 
-def set_edge(
+def _set_edge(
     board: Mainboard,
     mut edges: List[Int8],
     mut queue: List[Int],
@@ -138,7 +138,7 @@ def set_edge(
 
     var nr: Int
     var nc: Int
-    (nr, nc) = neighbor_pos(r, c, d)
+    (nr, nc) = _neighbor_pos(r, c, d)
     if 0 <= nr < board.rows and 0 <= nc < board.cols:
         var n_idx = nr * board.cols + nc
         var opp = (d + 2) & 3
@@ -154,7 +154,7 @@ def set_edge(
             )
 
 
-def deduce_mainboard(board: Mainboard) raises -> Mainboard:
+def _deduce_mainboard(board: Mainboard) raises -> Mainboard:
     """Deduce as many damaged trace shapes as possible via local propagation.
 
     Every non-obstruction cell must connect to exactly 2 of its 4 orthogonal
@@ -172,13 +172,13 @@ def deduce_mainboard(board: Mainboard) raises -> Mainboard:
             var tile = board.tiles[r * board.cols + c]
             if tile == TILE_OBSTRUCTION:
                 for d in range(4):
-                    set_edge(board, edges, queue, in_queue, r, c, d, EDGE_NO)
+                    _set_edge(board, edges, queue, in_queue, r, c, d, EDGE_NO)
                 continue
 
             for d in range(4):
                 var nr: Int
                 var nc: Int
-                (nr, nc) = neighbor_pos(r, c, d)
+                (nr, nc) = _neighbor_pos(r, c, d)
                 if (
                     nr < 0
                     or nr >= board.rows
@@ -186,13 +186,13 @@ def deduce_mainboard(board: Mainboard) raises -> Mainboard:
                     or nc >= board.cols
                     or board.tiles[nr * board.cols + nc] == TILE_OBSTRUCTION
                 ):
-                    set_edge(board, edges, queue, in_queue, r, c, d, EDGE_NO)
+                    _set_edge(board, edges, queue, in_queue, r, c, d, EDGE_NO)
 
-            var mask = tile_to_mask(tile)
+            var mask = _tile_to_mask(tile)
             if mask != -1:
                 for d in range(4):
                     var val = EDGE_YES if ((mask >> d) & 1) == 1 else EDGE_NO
-                    set_edge(board, edges, queue, in_queue, r, c, d, val)
+                    _set_edge(board, edges, queue, in_queue, r, c, d, val)
 
     # Propagate degree-2 constraints until fixed point.
     var head = 0
@@ -217,11 +217,11 @@ def deduce_mainboard(board: Mainboard) raises -> Mainboard:
         if ones == 2 and zeros < 2:
             for d in range(4):
                 if edges[base + d] == EDGE_UNKNOWN:
-                    set_edge(board, edges, queue, in_queue, r, c, d, EDGE_NO)
+                    _set_edge(board, edges, queue, in_queue, r, c, d, EDGE_NO)
         elif zeros == 2 and ones < 2:
             for d in range(4):
                 if edges[base + d] == EDGE_UNKNOWN:
-                    set_edge(board, edges, queue, in_queue, r, c, d, EDGE_YES)
+                    _set_edge(board, edges, queue, in_queue, r, c, d, EDGE_YES)
 
     # Reconstruct deduced tiles.
     var result_tiles = List[UInt8](capacity=total_cells)
@@ -243,30 +243,19 @@ def deduce_mainboard(board: Mainboard) raises -> Mainboard:
                 mask |= 1 << d
 
         if known:
-            result_tiles.append(mask_to_tile(mask))
+            result_tiles.append(_mask_to_tile(mask))
         else:
             result_tiles.append(TILE_DAMAGED)
 
     return Mainboard(board.rows, board.cols, result_tiles^)
 
 
-def format_mainboard(board: Mainboard) -> String:
-    """Format a `Mainboard` back into newline-separated rows."""
-    var out = String("")
-    for r in range(board.rows):
-        if r > 0:
-            out += "\n"
-        for c in range(board.cols):
-            out += chr(Int(board.tiles[r * board.cols + c]))
-    return out^
-
-
-def compute_print_time(board: Mainboard) -> Int:
+def _compute_print_time(board: Mainboard) -> Int:
     """Sum `base_print_time * (1 + r + 1000 * c)` over all known traces."""
     var total = 0
     for r in range(board.rows):
         for c in range(board.cols):
-            var base_time = base_print_time(board.tiles[r * board.cols + c])
+            var base_time = _base_print_time(board.tiles[r * board.cols + c])
             if base_time > 0:
                 total += base_time * (1 + r + 1000 * c)
     return total
@@ -332,7 +321,7 @@ struct LoopSolver:
         var c = u % self.cols
         var nr: Int
         var nc: Int
-        (nr, nc) = neighbor_pos(r, c, d)
+        (nr, nc) = _neighbor_pos(r, c, d)
         if 0 <= nr < self.rows and 0 <= nc < self.cols:
             var v = nr * self.cols + nc
             var opp = (d + 2) & 3
@@ -486,7 +475,7 @@ struct LoopSolver:
                 for d in range(4):
                     var nr: Int
                     var nc: Int
-                    (nr, nc) = neighbor_pos(r, c, d)
+                    (nr, nc) = _neighbor_pos(r, c, d)
                     if (
                         nr < 0
                         or nr >= self.rows
@@ -497,7 +486,7 @@ struct LoopSolver:
                         if not self.set_edge(u, d, EDGE_NO, queue):
                             raise Error("Contradiction on boundary")
 
-                var mask = tile_to_mask(tile)
+                var mask = _tile_to_mask(tile)
                 if mask != -1:
                     for d in range(4):
                         var val = (
@@ -520,12 +509,12 @@ struct LoopSolver:
             for d in range(4):
                 if self.edges[base + d] == EDGE_YES:
                     mask |= 1 << d
-            result_tiles.append(mask_to_tile(mask))
+            result_tiles.append(_mask_to_tile(mask))
 
         return Mainboard(self.rows, self.cols, result_tiles^)
 
 
-def deduce_single_loop(board: Mainboard) raises -> Mainboard:
+def _deduce_single_loop(board: Mainboard) raises -> Mainboard:
     """Repair every damaged trace so all traces form a single closed loop."""
     var solver = LoopSolver(board)
     return solver.solve()
@@ -533,28 +522,22 @@ def deduce_single_loop(board: Mainboard) raises -> Mainboard:
 
 def solve_part_1(data: Mainboard, logger: Logger) raises -> Int:
     """Deduce traces and return the total print time in microseconds."""
-    var deduced = deduce_mainboard(data)
-    var total = compute_print_time(deduced)
+    var deduced = _deduce_mainboard(data)
+    var total = _compute_print_time(deduced)
     logger.debug("Solved Part 1 print time:", total)
     return total
 
 
 def solve_part_2(data: Mainboard, logger: Logger) raises -> Int:
     """Fully repair the mainboard into a single loop and return print time."""
-    var repaired = deduce_single_loop(data)
-    var total = compute_print_time(repaired)
+    var repaired = _deduce_single_loop(data)
+    var total = _compute_print_time(repaired)
     logger.debug("Solved Part 2 print time:", total)
     return total
 
 
 def main() raises:
     var logger = Logger()
-
-    var data_path = Path("src/day_09/input.txt")
-    var data = load_data(data_path)
-
-    var part_1 = solve_part_1(data, logger)
-    print("Part 1 Result:", part_1)
-
-    var part_2 = solve_part_2(data, logger)
-    print("Part 2 Result:", part_2)
+    var data = load_data(Path("src/day_09/input.txt"))
+    print("Part 1 Result:", solve_part_1(data, logger))
+    print("Part 2 Result:", solve_part_2(data, logger))

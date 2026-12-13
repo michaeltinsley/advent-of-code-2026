@@ -74,7 +74,7 @@ def load_data(path: Path) raises -> List[Instruction]:
     return instructions^
 
 
-def run_program(instructions: List[Instruction], item_number: Int) -> Int:
+def _run_program(instructions: List[Instruction], item_number: Int) -> Int:
     """Execute the logistics program starting from `item_number`."""
     var acc = item_number
     for i in range(len(instructions)):
@@ -142,7 +142,7 @@ def _invert_step(
 
 def solve_part_1(data: List[Instruction], logger: Logger) -> Int:
     """Return the location ID reported for item number 2026."""
-    var location = run_program(data, PI_ITEM_NUMBER)
+    var location = _run_program(data, PI_ITEM_NUMBER)
     logger.debug("Item", PI_ITEM_NUMBER, "-> location", location)
     return location
 

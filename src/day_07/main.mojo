@@ -35,7 +35,7 @@ struct Equation(Copyable, Movable):
     var rhs_y: Int
 
 
-def gcd(a: Int, b: Int) -> Int:
+def _gcd(a: Int, b: Int) -> Int:
     """Compute the greatest common divisor of two integers."""
     var x = abs(a)
     var y = abs(b)
@@ -46,7 +46,7 @@ def gcd(a: Int, b: Int) -> Int:
     return x
 
 
-def parse_signed_int(s: String) raises -> Int:
+def _parse_signed_int(s: String) raises -> Int:
     """Parse an integer string with an optional leading `+` or `-` sign."""
     var trimmed = String(s.strip())
     if trimmed.startswith("+"):
@@ -54,30 +54,22 @@ def parse_signed_int(s: String) raises -> Int:
     return Int(trimmed)
 
 
-def parse_coord_pair(s: String) raises -> Tuple[Int, Int]:
+def _parse_coord_pair(s: String) raises -> Tuple[Int, Int]:
     """Parse a comma-separated `x,y` integer coordinate pair."""
     var parts = s.split(",")
     if len(parts) != 2:
         raise Error("Invalid coordinate pair: ", s)
     return (
-        parse_signed_int(String(parts[0])),
-        parse_signed_int(String(parts[1])),
+        _parse_signed_int(String(parts[0])),
+        _parse_signed_int(String(parts[1])),
     )
 
 
 def load_data(path: Path) raises -> List[Instruction]:
-    """Load all Day 07 location instructions from the input file.
-
-    Args:
-        path: Path to the input text file.
-
-    Returns:
-        A list of parsed `Instruction` records in file order.
-    """
-    var content = path.read_text()
+    """Load location instructions from `path`."""
     var instructions = List[Instruction]()
 
-    for line in content.splitlines():
+    for line in path.read_text().splitlines():
         var trimmed = line.strip()
         if not trimmed:
             continue
@@ -88,10 +80,10 @@ def load_data(path: Path) raises -> List[Instruction]:
 
         var name = String(tokens[0])
         if len(tokens) == 4 and String(tokens[2]) == "at":
-            var coord = parse_coord_pair(String(tokens[3]))
+            var coord = _parse_coord_pair(String(tokens[3]))
             instructions.append(AtCoord(name, coord[0], coord[1]))
         elif len(tokens) == 5 and String(tokens[3]) == "from":
-            var offset = parse_coord_pair(String(tokens[2]))
+            var offset = _parse_coord_pair(String(tokens[2]))
             instructions.append(
                 OffsetFrom(name, offset[0], offset[1], String(tokens[4]))
             )
@@ -109,7 +101,7 @@ def load_data(path: Path) raises -> List[Instruction]:
     return instructions^
 
 
-def get_or_assign_id(
+def _get_or_assign_id(
     mut name_to_id: Dict[String, Int], name: String
 ) raises -> Int:
     """Return the integer ID for `name`, assigning a new one if unseen."""
@@ -120,7 +112,7 @@ def get_or_assign_id(
     return next_id
 
 
-def add_coeff(mut coeffs: Dict[Int, Int], var_id: Int, delta: Int) raises:
+def _add_coeff(mut coeffs: Dict[Int, Int], var_id: Int, delta: Int) raises:
     """Add `delta` to `coeffs[var_id]`, deleting the entry if it becomes zero."""
     var updated = delta
     if var_id in coeffs:
@@ -132,11 +124,11 @@ def add_coeff(mut coeffs: Dict[Int, Int], var_id: Int, delta: Int) raises:
         coeffs[var_id] = updated
 
 
-def reduce_equation(mut eq: Equation) raises:
+def _reduce_equation(mut eq: Equation) raises:
     """Divide all coefficients and RHS values of `eq` by their GCD."""
-    var g = gcd(eq.rhs_x, eq.rhs_y)
+    var g = _gcd(eq.rhs_x, eq.rhs_y)
     for entry in eq.coeffs.items():
-        g = gcd(g, entry.value)
+        g = _gcd(g, entry.value)
     if g > 1:
         var keys = List[Int]()
         for k in eq.coeffs:
@@ -147,7 +139,7 @@ def reduce_equation(mut eq: Equation) raises:
         eq.rhs_y //= g
 
 
-def solve_for_target(
+def _solve_for_target(
     instructions: List[Instruction],
     target: String,
     logger: Logger,
@@ -156,14 +148,6 @@ def solve_for_target(
 
     Uses exact integer sparse Gaussian elimination with minimum-degree
     variable ordering, keeping all coefficients exact via GCD reduction.
-
-    Args:
-        instructions: Parsed list of location instructions.
-        target: Name of the target location (e.g. `"SHOVEL"` or `"X"`).
-        logger: Logger instance.
-
-    Returns:
-        The coordinates of `target` formatted as `"x,y"`.
     """
     var name_to_id = Dict[String, Int]()
     var equations = List[Equation]()
@@ -175,24 +159,24 @@ def solve_for_target(
         var rhs_y = 0
 
         if instr.isa[AtCoord]():
-            var id_a = get_or_assign_id(name_to_id, instr[AtCoord].name)
-            add_coeff(coeffs, id_a, 1)
+            var id_a = _get_or_assign_id(name_to_id, instr[AtCoord].name)
+            _add_coeff(coeffs, id_a, 1)
             rhs_x = instr[AtCoord].x
             rhs_y = instr[AtCoord].y
         elif instr.isa[OffsetFrom]():
-            var id_y = get_or_assign_id(name_to_id, instr[OffsetFrom].name)
-            var id_x = get_or_assign_id(name_to_id, instr[OffsetFrom].source)
-            add_coeff(coeffs, id_y, 1)
-            add_coeff(coeffs, id_x, -1)
+            var id_y = _get_or_assign_id(name_to_id, instr[OffsetFrom].name)
+            var id_x = _get_or_assign_id(name_to_id, instr[OffsetFrom].source)
+            _add_coeff(coeffs, id_y, 1)
+            _add_coeff(coeffs, id_x, -1)
             rhs_x = instr[OffsetFrom].dx
             rhs_y = instr[OffsetFrom].dy
         elif instr.isa[Between]():
-            var id_z = get_or_assign_id(name_to_id, instr[Between].name)
-            var id_x = get_or_assign_id(name_to_id, instr[Between].first)
-            var id_y = get_or_assign_id(name_to_id, instr[Between].second)
-            add_coeff(coeffs, id_z, 2)
-            add_coeff(coeffs, id_x, -1)
-            add_coeff(coeffs, id_y, -1)
+            var id_z = _get_or_assign_id(name_to_id, instr[Between].name)
+            var id_x = _get_or_assign_id(name_to_id, instr[Between].first)
+            var id_y = _get_or_assign_id(name_to_id, instr[Between].second)
+            _add_coeff(coeffs, id_z, 2)
+            _add_coeff(coeffs, id_x, -1)
+            _add_coeff(coeffs, id_y, -1)
 
         if len(coeffs) > 0:
             equations.append(Equation(coeffs^, rhs_x, rhs_y))
@@ -281,15 +265,15 @@ def solve_for_target(
                 continue
 
             var row_c = equations[row_i].coeffs[best_var]
-            var g = gcd(piv_c, row_c)
+            var g = _gcd(piv_c, row_c)
             var m_row = piv_c // g
             var m_piv = row_c // g
 
             var merged = Dict[Int, Int]()
             for entry in equations[row_i].coeffs.items():
-                add_coeff(merged, entry.key, entry.value * m_row)
+                _add_coeff(merged, entry.key, entry.value * m_row)
             for entry in piv_coeffs.items():
-                add_coeff(merged, entry.key, -entry.value * m_piv)
+                _add_coeff(merged, entry.key, -entry.value * m_piv)
 
             var new_rx = equations[row_i].rhs_x * m_row - piv_rx * m_piv
             var new_ry = equations[row_i].rhs_y * m_row - piv_ry * m_piv
@@ -300,29 +284,23 @@ def solve_for_target(
                 active[row_i] = False
             else:
                 equations[row_i] = Equation(merged^, new_rx, new_ry)
-                reduce_equation(equations[row_i])
+                _reduce_equation(equations[row_i])
 
     raise Error("Could not uniquely determine coordinates for: ", target)
 
 
 def solve_part_1(data: List[Instruction], logger: Logger) raises -> String:
     """Find the 2D coordinates of `SHOVEL` formatted as `x,y`."""
-    return solve_for_target(data, "SHOVEL", logger)
+    return _solve_for_target(data, "SHOVEL", logger)
 
 
 def solve_part_2(data: List[Instruction], logger: Logger) raises -> String:
     """Find the 2D coordinates of `X` formatted as `x,y`."""
-    return solve_for_target(data, "X", logger)
+    return _solve_for_target(data, "X", logger)
 
 
 def main() raises:
     var logger = Logger()
-
-    var data_path = Path("src/day_07/input.txt")
-    var data = load_data(data_path)
-
-    var part_1 = solve_part_1(data, logger)
-    print("Part 1 Result:", part_1)
-
-    var part_2 = solve_part_2(data, logger)
-    print("Part 2 Result:", part_2)
+    var data = load_data(Path("src/day_07/input.txt"))
+    print("Part 1 Result:", solve_part_1(data, logger))
+    print("Part 2 Result:", solve_part_2(data, logger))

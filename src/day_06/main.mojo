@@ -3,7 +3,7 @@ from std.logger import Logger
 from std.pathlib import Path
 
 
-def add_edge(mut graph: Dict[Int, Set[Int]], u: Int, v: Int) raises:
+def _add_edge(mut graph: Dict[Int, Set[Int]], u: Int, v: Int) raises:
     """Add an undirected edge between `u` and `v` in `graph`."""
     if u not in graph:
         graph[u] = Set[Int]()
@@ -15,18 +15,10 @@ def add_edge(mut graph: Dict[Int, Set[Int]], u: Int, v: Int) raises:
 
 
 def load_data(path: Path) raises -> Dict[Int, Set[Int]]:
-    """Load Day 06 light connections as an undirected adjacency map.
-
-    Args:
-        path: Path to the input text file.
-
-    Returns:
-        A dictionary mapping each light ID to the set of connected light IDs.
-    """
-    var content = path.read_text()
+    """Load light connections from `path` as an undirected adjacency map."""
     var graph = Dict[Int, Set[Int]]()
 
-    for line in content.splitlines():
+    for line in path.read_text().splitlines():
         var trimmed = line.strip()
         if not trimmed:
             continue
@@ -40,21 +32,13 @@ def load_data(path: Path) raises -> Dict[Int, Set[Int]]:
             var target_str = neighbor.strip()
             if not target_str:
                 continue
-            add_edge(graph, source, Int(target_str))
+            _add_edge(graph, source, Int(target_str))
 
     return graph^
 
 
 def solve_part_1(data: Dict[Int, Set[Int]], logger: Logger) raises -> Int:
-    """Find the light ID at the exact center of the square grid.
-
-    Args:
-        data: Undirected adjacency map of light connections.
-        logger: Logger instance.
-
-    Returns:
-        The ID of the center light.
-    """
+    """Find the light ID at the exact center of the square grid."""
     if len(data) == 0:
         raise Error("Empty light graph")
     if len(data) == 1:
@@ -94,7 +78,7 @@ def solve_part_1(data: Dict[Int, Set[Int]], logger: Logger) raises -> Int:
     return frontier[0]
 
 
-def transform_coord(r: Int, c: Int, orientation: Int) -> Tuple[Int, Int]:
+def _transform_coord(r: Int, c: Int, orientation: Int) -> Tuple[Int, Int]:
     """Apply one of the 8 dihedral (rotation/reflection) orientations."""
     match orientation:
         case 0:
@@ -115,7 +99,7 @@ def transform_coord(r: Int, c: Int, orientation: Int) -> Tuple[Int, Int]:
             return (-c, -r)
 
 
-def unfold_grid(
+def _unfold_grid(
     graph: Dict[Int, Set[Int]],
 ) raises -> Dict[Int, Tuple[Int, Int]]:
     """Unfold an N x N orthogonal grid graph into local (row, col) coords."""
@@ -198,39 +182,27 @@ def solve_part_2(
     anchor_3: Tuple[Int, Int] = (56, 35),
     target_id: Int = 2026,
 ) raises -> String:
-    """Orient the unfolded grid using anchors 1, 2, 3 and locate `target_id`.
-
-    Args:
-        data: Undirected adjacency map of light connections.
-        logger: Logger instance.
-        anchor_1: Target `(x, y)` coordinates for light ID 1.
-        anchor_2: Target `(x, y)` coordinates for light ID 2.
-        anchor_3: Target `(x, y)` coordinates for light ID 3.
-        target_id: Light ID whose final coordinates should be returned.
-
-    Returns:
-        The `"x,y"` coordinates of `target_id`.
-    """
-    var coords = unfold_grid(data)
+    """Orient the unfolded grid using anchors 1, 2, 3 and locate `target_id`."""
+    var coords = _unfold_grid(data)
     var p1 = coords[1]
     var p2 = coords[2]
     var p3 = coords[3]
 
     for orientation in range(8):
-        var t1 = transform_coord(p1[0], p1[1], orientation)
+        var t1 = _transform_coord(p1[0], p1[1], orientation)
         var dx = anchor_1[0] - t1[0]
         var dy = anchor_1[1] - t1[1]
 
-        var t2 = transform_coord(p2[0], p2[1], orientation)
+        var t2 = _transform_coord(p2[0], p2[1], orientation)
         if t2[0] + dx != anchor_2[0] or t2[1] + dy != anchor_2[1]:
             continue
 
-        var t3 = transform_coord(p3[0], p3[1], orientation)
+        var t3 = _transform_coord(p3[0], p3[1], orientation)
         if t3[0] + dx != anchor_3[0] or t3[1] + dy != anchor_3[1]:
             continue
 
         var pt = coords[target_id]
-        var tt = transform_coord(pt[0], pt[1], orientation)
+        var tt = _transform_coord(pt[0], pt[1], orientation)
         var x = tt[0] + dx
         var y = tt[1] + dy
         logger.debug(
@@ -250,12 +222,6 @@ def solve_part_2(
 
 def main() raises:
     var logger = Logger()
-
-    var data_path = Path("src/day_06/input.txt")
-    var data = load_data(data_path)
-
-    var part_1 = solve_part_1(data, logger)
-    print("Part 1 Result:", part_1)
-
-    var part_2 = solve_part_2(data, logger)
-    print("Part 2 Result:", part_2)
+    var data = load_data(Path("src/day_06/input.txt"))
+    print("Part 1 Result:", solve_part_1(data, logger))
+    print("Part 2 Result:", solve_part_2(data, logger))

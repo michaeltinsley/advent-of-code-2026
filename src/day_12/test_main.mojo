@@ -6,8 +6,7 @@ from day_12.main import load_data, solve_part_1
 
 
 def test_part_01() raises:
-    var path = Path("src/day_12/test_input.txt")
-    var data = load_data(path)
+    var data = load_data(Path("src/day_12/test_input.txt"))
     assert_equal(solve_part_1(data, Logger()), 19472200)
 
 

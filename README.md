@@ -16,14 +16,14 @@ uv sync --locked
 
 ## Daily commands
 
-Run these commands from the repository root. Day numbers can be unpadded (`1`) or padded (`01`); day `0` is the starter template.
+Run these commands from the repository root.
 
 | Command             | Action                                                           |
 | ------------------- | ---------------------------------------------------------------- |
 | `make`              | List available tasks                                             |
-| `make day DAY=0`    | Run `days/day_00/main.mojo`                                      |
-| `make test DAY=0`   | Run all `test_*.mojo` files for day 00                           |
+| `make day DAY=1`    | Run `src/day_01/main.mojo`                                       |
+| `make test DAY=1`   | Run all `test_*.mojo` files for day 01                           |
 | `make test`         | Run tests for every day                                          |
-| `make format`       | Format all Mojo files under `days/`                              |
+| `make format`       | Format all Mojo files under `src/`                               |
 | `make format-check` | Check formatting without changing files                          |
 | `make check`        | Check formatting, then run all tests (same as CI; ignores `DAY`) |

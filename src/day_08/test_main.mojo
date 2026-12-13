@@ -5,26 +5,14 @@ from std.testing import TestSuite, assert_equal
 from day_08.main import load_data, solve_part_1, solve_part_2
 
 
-def make_test_logger() -> Logger[]:
-    return Logger()
-
-
 def test_part_01() raises:
-    var path = Path("src/day_08/test_input.txt")
-    var expected_result = "dceacbed"
-    var data = load_data(path)
-    var logger = make_test_logger()
-    var result = solve_part_1(data, logger)
-    assert_equal(result, expected_result)
+    var data = load_data(Path("src/day_08/test_input.txt"))
+    assert_equal(solve_part_1(data, Logger()), "dceacbed")
 
 
 def test_part_02() raises:
-    var path = Path("src/day_08/test_input.txt")
-    var expected_result = "edebcaac"
-    var data = load_data(path)
-    var logger = make_test_logger()
-    var result = solve_part_2(data, logger)
-    assert_equal(result, expected_result)
+    var data = load_data(Path("src/day_08/test_input.txt"))
+    assert_equal(solve_part_2(data, Logger()), "edebcaac")
 
 
 def main() raises:

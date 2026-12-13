@@ -6,14 +6,12 @@ from day_10.main import load_data, solve_part_1, solve_part_2
 
 
 def test_part_01() raises:
-    var path = Path("src/day_10/test_input.txt")
-    var data = load_data(path)
+    var data = load_data(Path("src/day_10/test_input.txt"))
     assert_equal(solve_part_1(data, Logger()), 48384)
 
 
 def test_part_02() raises:
-    var path = Path("src/day_10/test_input.txt")
-    var data = load_data(path)
+    var data = load_data(Path("src/day_10/test_input.txt"))
     assert_equal(solve_part_2(data, Logger()), 11424)
 
 

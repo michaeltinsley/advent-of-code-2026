@@ -66,15 +66,8 @@ comptime Operation = Variant[
 ]
 
 
-def parse_operation(token: String) raises -> Operation:
-    """Parse a single bracketed operation token such as `[9]` or `[1->9]`.
-
-    Args:
-        token: Raw token string including surrounding square brackets.
-
-    Returns:
-        The parsed `Operation` variant.
-    """
+def _parse_operation(token: String) raises -> Operation:
+    """Parse a single bracketed operation token such as `[9]` or `[1->9]`."""
     if not token.startswith("[") or not token.endswith("]"):
         raise Error("Invalid operation token (missing brackets): ", token)
 
@@ -105,22 +98,14 @@ def parse_operation(token: String) raises -> Operation:
 
 
 def load_data(path: Path) raises -> List[Operation]:
-    """Load Day 05 data from an input file.
-
-    Args:
-        path: Path to the input text file.
-
-    Returns:
-        A flat list of parsed operations.
-    """
-    var content = path.read_text()
+    """Load microwave button operations from `path`."""
     var operations = List[Operation]()
-    for token in content.split():
-        operations.append(parse_operation(String(token)))
+    for token in path.read_text().split():
+        operations.append(_parse_operation(String(token)))
     return operations^
 
 
-def to_octal_digits(value: Int) -> Int:
+def _to_octal_digits(value: Int) -> Int:
     """Convert a non-negative integer to the base-10 integer formed by its octal digits."""
     var n = value
     var result = 0
@@ -132,7 +117,7 @@ def to_octal_digits(value: Int) -> Int:
     return result
 
 
-def apply_operation(value: Int, op: Operation) raises -> Int:
+def _apply_operation(value: Int, op: Operation) raises -> Int:
     """Apply a single microwave button operation to the displayed value."""
     if op.isa[Append]():
         if value == 0:
@@ -151,7 +136,7 @@ def apply_operation(value: Int, op: Operation) raises -> Int:
         )
 
     if op.isa[Oct]():
-        return to_octal_digits(value)
+        return _to_octal_digits(value)
 
     if op.isa[Bksp]():
         return value // 10
@@ -175,7 +160,7 @@ def solve_part_1(
         var next_frontier = Set[Int]()
         for val in frontier:
             for op in data:
-                var next_val = apply_operation(val, op)
+                var next_val = _apply_operation(val, op)
                 if next_val not in reachable:
                     reachable.add(next_val)
                     next_frontier.add(next_val)
@@ -207,7 +192,7 @@ def solve_part_2(
         total += val
 
         for op in data:
-            var next_val = apply_operation(val, op)
+            var next_val = _apply_operation(val, op)
             if next_val <= max_value and next_val not in reachable:
                 reachable.add(next_val)
                 queue.append(next_val)
@@ -218,12 +203,6 @@ def solve_part_2(
 
 def main() raises:
     var logger = Logger()
-
-    var data_path = Path("src/day_05/input.txt")
-    var data = load_data(data_path)
-
-    var part_1 = solve_part_1(data, logger)
-    print("Part 1 Result:", part_1)
-
-    var part_2 = solve_part_2(data, logger)
-    print("Part 2 Result:", part_2)
+    var data = load_data(Path("src/day_05/input.txt"))
+    print("Part 1 Result:", solve_part_1(data, logger))
+    print("Part 2 Result:", solve_part_2(data, logger))
